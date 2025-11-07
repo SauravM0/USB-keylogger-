@@ -1,0 +1,20 @@
+[tool.poetry]
+name = "keystroke-analyzer"
+version = "1.0.0"
+description = "Ethical keystroke analysis desktop application with consent and transparency"
+authors = ["Your Name <your.email@example.com>"]
+readme = "README.md"
+license = "MIT"
+
+[tool.poetry.dependencies]
+python = "^3.10"
+pynput = "^1.7.6"
+cryptography = "^41.0.0"
+
+[tool.poetry.dev-dependencies]
+pytest = "^7.4.0"
+pytest-cov = "^4.1.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
