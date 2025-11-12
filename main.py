@@ -43,10 +43,6 @@ class KeystrokeAnalyzerApp:
         self.api_server: Optional[USBAPIServer] = None
         self.main_window: Optional[MainWindow] = None
         
-        # New services
-        self.scanner_service: Optional[ScannerService] = None
-        self.hid_detector: Optional[HIDDetectionService] = None
-        
         # State
         self.current_session_id: Optional[int] = None
         self.keystroke_count = 0
@@ -130,10 +126,6 @@ class KeystrokeAnalyzerApp:
             
             # Initialize monitoring coordinator
             self.monitoring_coordinator = MonitoringCoordinator(self.database)
-            
-            # Initialize new services
-            self.scanner_service = ScannerService(self.database)
-            self.hid_detector = HIDDetectionService(self.database)
             
             # Set up callbacks for security alerts
             if self.monitoring_coordinator:
@@ -349,6 +341,8 @@ class KeystrokeAnalyzerApp:
                 on_stop_capture=self.stop_capture,
                 on_panic_delete=self.panic_delete
             )
+            # Pass app reference to main window so tabs can access database
+            self.main_window.app = self
         except Exception as e:
             print(f"ERROR: Failed to create main window: {e}")
             import traceback

@@ -1,0 +1,54 @@
+USB Keylogger Sandbox Test Files
+===============================
+
+This document explains the test files created for verifying the malware sandbox detection functionality.
+
+Test Files Created:
+------------------
+1. clean_file.txt
+   - A normal text file with no suspicious content
+   - Should be detected as clean
+
+2. suspicious_script.bat
+   - A batch file containing suspicious patterns
+   - Contains "@echo off" and "suspicious" keywords
+   - Should be detected as suspicious by YARA rules
+
+3. autoexec.bat
+   - A batch file with auto-execution patterns
+   - Contains "net user administrator /active:yes"
+   - Should be detected as suspicious by YARA rules
+
+4. eicar_test.exe
+   - EICAR antivirus test file (not actually malicious)
+   - Standard test file recognized by antivirus software
+   - Should be detected as infected if ClamAV is available
+
+How to Test the Sandbox Functionality:
+-------------------------------------
+1. Copy these files to a USB drive or any directory that gets scanned
+2. Connect the USB drive to a system running the USB Keylogger application
+3. The sandbox should automatically scan the files when the device is mounted
+4. Check the Sandbox tab in the UI to see scan results
+5. Suspicious files should be identified and potentially quarantined
+
+Expected Results:
+----------------
+- clean_file.txt: Should be marked as clean
+- suspicious_script.bat: Should be marked as suspicious
+- autoexec.bat: Should be marked as suspicious
+- eicar_test.exe: Should be marked as infected (if ClamAV is running)
+
+Quarantine Functionality:
+------------------------
+If quarantine is enabled in the scanner configuration:
+- Suspicious or infected files will be moved to the quarantine directory
+- Original files will be removed from their original location
+- Quarantined files will be renamed with their SHA-256 hash
+
+Note: For full functionality, ensure:
+1. YARA rules are in the 'rules/yara/' directory
+2. ClamAV daemon is running (for ClamAV-based detection)
+3. The application has proper permissions to move files
+
+Directory: c:\Users\Alexa\OneDrive\Desktop\USB-keylogger-\test_malware_samples

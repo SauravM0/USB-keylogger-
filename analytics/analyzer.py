@@ -3,7 +3,7 @@ Analytics module for keystroke analysis.
 Provides WPM calculation, key frequency, and activity patterns.
 """
 
-from typing import Dict, List, Tuple
+from typing import Dict, List, Tuple, Any
 from datetime import datetime, timedelta
 from collections import Counter, defaultdict
 import statistics
@@ -157,7 +157,7 @@ class KeystrokeAnalyzer:
         return dict(sorted(hourly_counts.items()))
     
     @staticmethod
-    def get_daily_summary(keystrokes: List[tuple]) -> Dict[str, any]:
+    def get_daily_summary(keystrokes: List[tuple]) -> Dict[str, Any]:
         """
         Get comprehensive daily summary.
         
@@ -255,3 +255,112 @@ class KeystrokeAnalyzer:
             parts.append(f"{secs}s")
         
         return " ".join(parts)
+    
+    @staticmethod
+    def generate_raw_keystrokes(keystrokes: List[tuple], limit: int = 100) -> str:
+        """
+        Generate a report of raw keystrokes for security analysis.
+        
+        Args:
+            keystrokes: List of (key, timestamp, app_name, window_title) tuples
+            limit: Maximum number of keystrokes to display
+            
+        Returns:
+            Formatted report string of raw keystrokes
+        """
+        if not keystrokes:
+            return "No keystroke data available."
+        
+        report = ["RAW KEYSTROKES (Most Recent First)", "=" * 40, ""]
+        
+        # Limit to most recent keystrokes
+        recent = keystrokes[:limit] if len(keystrokes) > limit else keystrokes
+        
+        for key, timestamp, app_name, window_title in recent:
+            if isinstance(timestamp, datetime):
+                time_str = timestamp.strftime('%Y-%m-%d %H:%M:%S')
+            else:
+                time_str = str(timestamp)
+            report.append(f"[{time_str}] '{key}' in {app_name} - {window_title}")
+        
+        return "\n".join(report)
+    
+    @staticmethod
+    def generate_report(keystrokes: List[tuple]) -> str:
+        """
+        Generate a comprehensive analytics report.
+        
+        Args:
+            keystrokes: List of (key, timestamp, app_name, window_title) tuples
+            
+        Returns:
+            Formatted report string
+        """
+        if not keystrokes:
+            return "No keystroke data available for analysis."
+        
+        # Get summary statistics
+        summary = KeystrokeAnalyzer.get_daily_summary(keystrokes)
+        
+        # Calculate WPM
+        wpm = KeystrokeAnalyzer.calculate_wpm(keystrokes)
+        
+        # Get key frequencies
+        key_freq = KeystrokeAnalyzer.get_key_frequency(keystrokes, top_n=15)
+        
+        # Get app activity
+        app_activity = KeystrokeAnalyzer.get_app_activity(keystrokes)
+        
+        # Get hourly distribution
+        hourly_dist = KeystrokeAnalyzer.get_hourly_distribution(keystrokes)
+        
+        # Format report
+        report = []
+        report.append("KEYSTROKE ANALYTICS REPORT")
+        report.append("=" * 50)
+        report.append("")
+        
+        # Summary section
+        report.append("SUMMARY")
+        report.append("-" * 20)
+        report.append(f"Total Keystrokes: {summary['total_keystrokes']}")
+        report.append(f"Unique Keys: {summary['unique_keys']}")
+        report.append(f"Active Applications: {summary['unique_apps']}")
+        report.append(f"WPM Estimate: {wpm}")
+        active_hours = summary['active_hours']
+        if isinstance(active_hours, list):
+            report.append(f"Active Hours: {', '.join(str(h) for h in active_hours[:10])}")
+            if len(active_hours) > 10:
+                report.append(f"  ... and {len(active_hours) - 10} more hours")
+        report.append("")
+        
+        # Key Frequency section
+        report.append("TOP KEYS")
+        report.append("-" * 20)
+        for key, count in key_freq:
+            report.append(f"{key}: {count} times")
+        report.append("")
+        
+        # Application Activity section
+        report.append("APPLICATION ACTIVITY")
+        report.append("-" * 20)
+        items = list(app_activity.items())
+        for app, count in items[:10]:
+            report.append(f"{app}: {count} keystrokes")
+        if len(items) > 10:
+            report.append(f"... and {len(items) - 10} more applications")
+        report.append("")
+        
+        # Hourly Distribution section
+        report.append("HOURLY DISTRIBUTION")
+        report.append("-" * 20)
+        if hourly_dist:
+            max_count = max(hourly_dist.values()) if hourly_dist.values() else 1
+            for hour in range(24):
+                count = hourly_dist.get(hour, 0)
+                if count > 0:
+                    bar = "█" * max(1, count // max(1, max_count // 20))
+                    report.append(f"{hour:02d}:00 - {count:4d} {bar}")
+        report.append("")
+        
+        return "\n".join(report)

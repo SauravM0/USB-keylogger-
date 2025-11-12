@@ -174,8 +174,14 @@ class SessionsTab:
     
     def refresh(self):
         """Refresh sessions list (will be connected to database)."""
-        self.tree.delete(*self.tree.get_children())
-        # Placeholder - will be implemented in main app
+        # Get the main window to access the database
+        if hasattr(self.main_window, 'app') and self.main_window.app.database:
+            # Load fresh sessions from database
+            sessions = self.main_window.app.database.get_all_sessions(limit=50)
+            self.load_sessions(sessions)
+        else:
+            self.tree.delete(*self.tree.get_children())
+            # Placeholder - will be implemented in main app
     
     def load_sessions(self, sessions):
         """Load sessions from database."""
@@ -203,17 +209,62 @@ class AnalyticsTab:
         ttk.Label(self.frame, text="Keystroke Analytics", 
                  style='Title.TLabel').pack(pady=10)
         
+        # Add buttons for different views
+        button_frame = ttk.Frame(self.frame)
+        button_frame.pack(pady=5)
+        
+        ttk.Button(button_frame, text="📊 Statistics", 
+                  command=self.refresh).pack(side=tk.LEFT, padx=5)
+        ttk.Button(button_frame, text="🔤 Raw Keystrokes", 
+                  command=self.show_raw_keystrokes).pack(side=tk.LEFT, padx=5)
+        
         self.text = scrolledtext.ScrolledText(self.frame, wrap=tk.WORD,
             width=80, height=30, font=('Consolas', 10))
         self.text.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
         
-        ttk.Button(self.frame, text="🔄 Refresh Analytics",
-                  command=self.refresh).pack(pady=10)
+        # Initialize with default message
+        self.text.delete(1.0, tk.END)
+        self.text.insert(1.0, "Click 'Statistics' or 'Raw Keystrokes' to view data.")
     
     def refresh(self):
-        """Refresh analytics (will be connected to analyzer)."""
-        self.text.delete(1.0, tk.END)
-        self.text.insert(1.0, "Analytics will be displayed here.")
+        """Refresh analytics statistics view."""
+        # Get the main window to access the analyzer
+        if hasattr(self.main_window, 'app') and self.main_window.app.analyzer:
+            # Generate fresh analytics data
+            if hasattr(self.main_window, 'app') and self.main_window.app.database:
+                # Get recent keystrokes for analysis
+                keystrokes = self.main_window.app.database.get_recent_keystrokes(limit=1000)
+                if keystrokes:
+                    # Convert Keystroke objects to tuples for the analyzer
+                    keystroke_tuples = [(k.key, k.timestamp, k.app_name, k.window_title) for k in keystrokes]
+                    analytics_data = self.main_window.app.analyzer.generate_report(keystroke_tuples)
+                    self.display_analytics(analytics_data)
+                else:
+                    self.text.delete(1.0, tk.END)
+                    self.text.insert(1.0, "No data available for analytics.")
+        else:
+            self.text.delete(1.0, tk.END)
+            self.text.insert(1.0, "Analytics will be displayed here.")
+    
+    def show_raw_keystrokes(self):
+        """Show raw keystroke data for security analysis."""
+        # Get the main window to access the analyzer
+        if hasattr(self.main_window, 'app') and self.main_window.app.analyzer:
+            # Generate fresh analytics data
+            if hasattr(self.main_window, 'app') and self.main_window.app.database:
+                # Get recent keystrokes for analysis
+                keystrokes = self.main_window.app.database.get_recent_keystrokes(limit=1000)
+                if keystrokes:
+                    # Convert Keystroke objects to tuples for the analyzer
+                    keystroke_tuples = [(k.key, k.timestamp, k.app_name, k.window_title) for k in keystrokes]
+                    raw_data = self.main_window.app.analyzer.generate_raw_keystrokes(keystroke_tuples, limit=200)
+                    self.display_analytics(raw_data)
+                else:
+                    self.text.delete(1.0, tk.END)
+                    self.text.insert(1.0, "No keystroke data available.")
+        else:
+            self.text.delete(1.0, tk.END)
+            self.text.insert(1.0, "Keystroke data will be displayed here.")
     
     def display_analytics(self, analytics_data):
         """Display analytics from analyzer."""
@@ -438,14 +489,14 @@ class TimelineTab:
                                      values=["All", "Sessions", "Devices"], 
                                      state="readonly", width=15)
         filter_combo.pack(side=tk.LEFT, padx=5)
-        filter_combo.bind("<<ComboboxSelected>>", lambda e: self.refresh())
+        filter_combo.bind("<<ComboboxSelected>>", self._on_filter_change)
         
         # Search
         ttk.Label(control_frame, text="Search:").pack(side=tk.LEFT, padx=5)
         self.search_var = tk.StringVar()
         search_entry = ttk.Entry(control_frame, textvariable=self.search_var, width=20)
         search_entry.pack(side=tk.LEFT, padx=5)
-        search_entry.bind("<Return>", lambda e: self.refresh())
+        search_entry.bind("<KeyRelease>", self._on_search_change)
         
         # Timeline tree
         list_frame = ttk.Frame(self.frame)
@@ -477,8 +528,14 @@ class TimelineTab:
     
     def refresh(self):
         """Refresh timeline (will be connected to database)."""
-        self.tree.delete(*self.tree.get_children())
-        self.stats_label.config(text="Timeline will be populated from database")
+        # Get the main window to access the database
+        if hasattr(self.main_window, 'app') and self.main_window.app.database:
+            # Load fresh timeline events from database
+            timeline_events = self.main_window.app.database.get_timeline_events(limit=100)
+            self.load_events(timeline_events)
+        else:
+            self.tree.delete(*self.tree.get_children())
+            self.stats_label.config(text="Timeline will be populated from database")
     
     def load_events(self, events):
         """Load events from database."""
@@ -506,7 +563,7 @@ class TimelineTab:
             # Apply search
             if search_text:
                 if search_text not in details.lower() and \
-                   search_text not in event.get('event', '').lower():
+                   search_text not in str(event.get('event', '')).lower():
                     continue
             
             self.tree.insert('', 'end', values=(
@@ -517,6 +574,12 @@ class TimelineTab:
             ))
         
         self.stats_label.config(text=f"Showing {len(self.tree.get_children())} events")
+    
+    def _on_filter_change(self, event):
+        self.refresh()
+    
+    def _on_search_change(self, event):
+        self.refresh()
 
 
 class DevicesTab:
@@ -544,7 +607,7 @@ class DevicesTab:
                                  values=["All", "USB", "Bluetooth", "Display"], 
                                  state="readonly", width=15)
         bus_combo.pack(side=tk.LEFT, padx=5)
-        bus_combo.bind("<<ComboboxSelected>>", lambda e: self.refresh())
+        bus_combo.bind("<<ComboboxSelected>>", self._on_bus_filter_change)
         
         # Device tree
         list_frame = ttk.Frame(self.frame)
@@ -587,8 +650,14 @@ class DevicesTab:
     
     def refresh(self):
         """Refresh device list (will be connected to database)."""
-        self.tree.delete(*self.tree.get_children())
-        self.stats_label.config(text="Devices will be populated from database")
+        # Get the main window to access the database
+        if hasattr(self.main_window, 'app') and self.main_window.app.database:
+            # Load fresh devices from database
+            devices = self.main_window.app.database.get_all_devices()
+            self.load_devices(devices)
+        else:
+            self.tree.delete(*self.tree.get_children())
+            self.stats_label.config(text="Devices will be populated from database")
     
     def load_devices(self, devices):
         """Load devices from database."""
@@ -638,6 +707,9 @@ Total Events: {values[7]}
 """
         
         messagebox.showinfo("Device Details", details)
+    
+    def _on_bus_filter_change(self, event):
+        self.refresh()
 
 
 class USBActivityTab:
@@ -681,7 +753,7 @@ class USBActivityTab:
         self.device_filter_combo = ttk.Combobox(control_frame, textvariable=self.device_filter_var,
                                                state="readonly", width=25)
         self.device_filter_combo.pack(side=tk.LEFT, padx=5)
-        self.device_filter_combo.bind("<<ComboboxSelected>>", lambda e: self._filter_events())
+        self.device_filter_combo.bind("<<ComboboxSelected>>", self._on_device_filter_change)
         
         # Operation filter (chips style)
         ttk.Label(control_frame, text="Operation:").pack(side=tk.LEFT, padx=(20, 5))
@@ -689,7 +761,7 @@ class USBActivityTab:
         self.operation_filter_combo = ttk.Combobox(control_frame, textvariable=self.operation_filter_var,
                                                   state="readonly", width=15)
         self.operation_filter_combo.pack(side=tk.LEFT, padx=5)
-        self.operation_filter_combo.bind("<<ComboboxSelected>>", lambda e: self._filter_events())
+        self.operation_filter_combo.bind("<<ComboboxSelected>>", self._on_operation_filter_change)
         
         # Date range
         ttk.Label(control_frame, text="From:").pack(side=tk.LEFT, padx=(20, 5))
@@ -785,6 +857,7 @@ Process/User: {values[5]}
         """Filter events based on selected device and operation type."""
         selected_device = self.device_filter_var.get()
         selected_operation = self.operation_filter_var.get()
+        search_text = self.search_var.get().lower()
         
         # Filter events
         filtered_events = self.all_events
@@ -801,14 +874,33 @@ Process/User: {values[5]}
                 if event.get('operation_type', event.get('transfer_type', '')).upper() == selected_operation
             ]
         
+        # Apply search filter
+        if search_text:
+            filtered_events = [
+                event for event in filtered_events
+                if search_text in str(event.get('file_path', '')).lower() or
+                   search_text in str(event.get('name', 'Unknown')).lower() or
+                   search_text in str(event.get('data_preview', '')).lower()
+            ]
+        
         # Reload the tree with filtered data
         self.load_events(filtered_events)
     
     def refresh(self):
         """Refresh USB activity list (will be connected to database)."""
-        # In a real implementation, this would fetch fresh data from the database
-        # For now, we'll just reload the current data
-        self.load_events(self.all_events)
+        # Get the main window to access the database
+        if hasattr(self.main_window, 'app') and self.main_window.app.database:
+            # Try to load new USB file events first, fallback to old transfers
+            try:
+                usb_events = self.main_window.app.database.get_usb_file_events(limit=100)
+                self.load_events(usb_events)
+            except Exception:
+                # Fallback to old method
+                usb_transfers = self.main_window.app.database.get_usb_data_transfers(limit=100)
+                self.load_events(usb_transfers)
+        else:
+            self.tree.delete(*self.tree.get_children())
+            self.stats_label.config(text="USB activity will be populated from database")
     
     def export_logs(self):
         """Export USB activity logs in CSV or JSON format."""
@@ -935,6 +1027,10 @@ Process/User: {values[5]}
             device_names.add(device_name)
             if event.get('operation_type'):
                 operation_types.add(event.get('operation_type'))
+            elif event.get('transfer_type'):
+                operation_types.add(event.get('transfer_type'))
+            elif event.get('op'):
+                operation_types.add(event.get('op'))
         
         # Update device filter combo
         device_list = ["All Devices"] + sorted(list(device_names))
@@ -951,16 +1047,30 @@ Process/User: {values[5]}
         # Load events into tree
         for event in events:
             device_name = f"{event.get('name', 'Unknown')} ({event.get('vendor_id', '')}:{event.get('product_id', '')})"
-            operation_type = event.get('operation_type', event.get('transfer_type', '')).upper()
-            file_path = event.get('file_path', '')
+            
+            # Get operation type from various possible fields
+            operation_type = event.get('operation_type', '')
+            if not operation_type:
+                operation_type = event.get('transfer_type', '')
+            if not operation_type:
+                operation_type = event.get('op', '')
+            operation_type = operation_type.upper()
+            
+            file_path = event.get('file_path', '') or event.get('path', '')
             
             self.tree.insert('', 'end', values=(
                 event.get('ts', ''),
                 device_name,
                 operation_type,
                 file_path,
-                event.get('data_size', 0),
-                event.get('data_preview', '')[:30]  # Limit preview length
+                event.get('data_size', event.get('size_bytes', 0)),
+                f"{event.get('process', '')}/{event.get('user', '')}"[:30]  # Limit preview length
             ))
         
         self.stats_label.config(text=f"Showing {len(self.tree.get_children())} USB events")
+    
+    def _on_device_filter_change(self, event):
+        self._filter_events()
+    
+    def _on_operation_filter_change(self, event):
+        self._filter_events()

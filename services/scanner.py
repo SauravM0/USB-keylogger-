@@ -65,7 +65,12 @@ class ScannerService:
         """Check if ClamAV is available."""
         try:
             import pyclamd  # type: ignore
-            pyclamd.ClamdUnixSocket()
+            # Try Unix socket first, then network socket for Windows compatibility
+            try:
+                pyclamd.ClamdUnixSocket()
+            except:
+                # Try default network socket (localhost:3310)
+                pyclamd.ClamdNetworkSocket()
             return True
         except ImportError:
             return False
@@ -88,8 +93,12 @@ class ScannerService:
         try:
             import pyclamd  # type: ignore
             
-            # Connect to clamd
-            cd = pyclamd.ClamdUnixSocket()
+            # Connect to clamd (try Unix socket first, then network socket)
+            try:
+                cd = pyclamd.ClamdUnixSocket()
+            except:
+                # Try default network socket (localhost:3310)
+                cd = pyclamd.ClamdNetworkSocket()
             
             # Scan the file
             result = cd.scan_file(file_path)

@@ -5,7 +5,7 @@ Modern Tkinter interface with tabs for Dashboard, Sessions, Analytics, and Setti
 
 import tkinter as tk
 from tkinter import ttk, messagebox, scrolledtext, filedialog
-from typing import Optional, Callable
+from typing import Optional, Callable, Any
 from datetime import datetime
 
 
@@ -41,6 +41,7 @@ class MainWindow:
         self.session_start_time: Optional[datetime] = None
         self.keystroke_count = 0
         self.current_app = "None"
+        self.app: Any = None  # Reference to the main application
         
         # Create UI components
         self._setup_styles()
